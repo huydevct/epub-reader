@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Tủ sách">
+<meta name="theme-color" content="#ffffff">
+<title>Tủ sách</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="login" class="view" hidden>
+  <form id="login-form">
+    <h1>Tủ sách</h1>
+    <label for="password">Mật khẩu</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="primary">Đăng nhập</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</main>
+
+<main id="library" class="view" hidden>
+  <header>
+    <h1>Tủ sách</h1>
+    <button id="logout" class="quiet">Đăng xuất</button>
+  </header>
+  <div id="drop">
+    <p class="drop-hint">Kéo thả file EPUB vào đây</p>
+    <button id="pick" class="primary">Chọn file EPUB</button>
+    <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+  </div>
+  <p id="status" role="status"></p>
+  <ul id="books"></ul>
+</main>
+
+<div id="reader" class="view" hidden>
+  <div id="bar">
+    <button id="back" aria-label="Về tủ sách" title="Về tủ sách">←</button>
+    <button id="toc-toggle" aria-label="Mục lục" title="Mục lục">☰</button>
+    <span id="reader-title"></span>
+    <button id="settings-toggle" aria-label="Cỡ chữ và màu nền" title="Cỡ chữ và màu nền" aria-expanded="false">Aa</button>
+  </div>
+  <div id="settings" hidden>
+    <div class="row">
+      <button id="smaller" aria-label="Giảm cỡ chữ">A−</button>
+      <output id="size"></output>
+      <button id="larger" aria-label="Tăng cỡ chữ">A+</button>
+    </div>
+    <div class="row" id="themes">
+      <button data-theme="light">Sáng</button>
+      <button data-theme="sepia">Giấy</button>
+      <button data-theme="dark">Tối</button>
+    </div>
+  </div>
+  <div id="stage">
+    <nav id="toc" aria-label="Mục lục"></nav>
+    <div id="scrim"></div>
+    <div id="page">
+      <!-- No book script can run: the server sends script-src 'none' for book content.
+           allow-scripts is needed because WebKit otherwise ignores our own event listeners in the frame. -->
+      <iframe id="frame" sandbox="allow-same-origin allow-scripts" title="Nội dung sách"></iframe>
+      <p id="reader-error" class="error" role="alert"></p>
+    </div>
+  </div>
+  <div id="foot">
+    <button id="prev" aria-label="Chương trước">‹</button>
+    <span id="percent"></span>
+    <button id="next" aria-label="Chương sau">›</button>
+  </div>
+</div>
+</body>
+</html>

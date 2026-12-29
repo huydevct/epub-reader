@@ -1,0 +1,20 @@
+name: epub-reader
+
+services:
+  app:
+    build: .
+    image: epub-reader
+    init: true
+    restart: unless-stopped
+    environment:
+      # Empty means: create one on first start and print it in the log.
+      PASSWORD: ${PASSWORD:-}
+      HOST: 0.0.0.0
+      PORT: 3000
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - data:/app/data
+
+volumes:
+  data:
