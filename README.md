@@ -1,6 +1,6 @@
-# Tủ sách EPUB
+# Tủ sách EPUB / PDF
 
-Kéo thả file EPUB vào trang web để đọc. Sách và vị trí đang đọc lưu trên server, nên mở lại hoặc đổi thiết bị vẫn đọc tiếp đúng chỗ.
+Kéo thả file EPUB hoặc PDF vào trang web để đọc. Sách và vị trí đang đọc lưu trên server, nên mở lại hoặc đổi thiết bị vẫn đọc tiếp đúng chỗ.
 
 ## Chạy bằng Docker
 
@@ -34,7 +34,8 @@ DATA_DIR=data
 ## Lưu ý
 
 - Toàn bộ sách và vị trí đọc nằm trong `data/`. Sao lưu thư mục này là đủ. Khi chạy Docker, dữ liệu nằm trong volume, xem cách sao lưu ở docs.
-- Không mở được sách có khoá bản quyền (DRM).
+- Không mở được sách có khoá bản quyền (DRM) hoặc PDF có mật khẩu.
+- PDF: nút A−/A+ để phóng to, thu nhỏ. Chưa có mục lục, chưa chọn/tìm được chữ, liên kết trong trang không bấm được.
 
 ## Kiểm thử
 

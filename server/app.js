@@ -7,6 +7,7 @@ import { Store } from './store.js';
 import { EpubError } from './epub.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
+const PDFJS = fileURLToPath(new URL('.', import.meta.resolve('pdfjs-dist/package.json')));
 const MAX_UPLOAD = 200 * 1024 * 1024;
 const YEAR = 365 * 24 * 3600;
 const LOGIN_WINDOW = 15 * 60 * 1000;
@@ -17,8 +18,10 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
   '.webp': 'image/webp', '.avif': 'image/avif', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff',
   '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.ncx': 'application/xml',
+  '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.pdf': 'application/pdf',
 };
-const APP_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+// wasm-unsafe-eval: pdf.js decodes some scanned-page image formats with WebAssembly.
+const APP_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 // Books are untrusted: they may show text, images and fonts but never run code.
 const BOOK_CSP = "default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
@@ -48,7 +51,7 @@ const digest = (s) => createHash('sha256').update(String(s)).digest();
 const same = (a, b) => timingSafeEqual(digest(a), digest(b));
 
 function validProgress(p, book) {
-  return Number.isInteger(p.chapter) && p.chapter >= 0 && p.chapter < book.spine.length
+  return Number.isInteger(p.chapter) && p.chapter >= 0 && p.chapter < (book.spine?.length ?? Infinity)   // PDF page count is only known to the browser
     && Number.isInteger(p.block) && p.block >= 0
     && Number.isFinite(p.offset)
     && Number.isFinite(p.percent) && p.percent >= 0 && p.percent <= 100;
@@ -116,6 +119,13 @@ export function createApp({ dataDir, password, secret }) {
     const [, area, ...rest] = pathname.split('/');
     const { method } = req;
 
+    if (area === 'vendor' && rest[0] === 'pdfjs' && method === 'GET') {
+      // The CSP here is the one the pdf.js worker runs under.
+      return sendFile(res, PDFJS, rest.slice(1).join('/'), {
+        'Content-Security-Policy': APP_CSP, 'Cache-Control': 'private, max-age=86400',
+      });
+    }
+
     if (area !== 'api' && area !== 'content') {
       if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Không hỗ trợ.');
       return sendFile(res, PUBLIC, pathname === '/' ? 'index.html' : pathname.slice(1), {
@@ -146,7 +156,7 @@ export function createApp({ dataDir, password, secret }) {
     }
     if (resource === 'books' && !id) {
       if (method === 'GET') return json(res, 200, await store.list());
-      if (method === 'POST') return json(res, 201, await store.add(await readBody(req, MAX_UPLOAD)));
+      if (method === 'POST') return json(res, 201, await store.add(await readBody(req, MAX_UPLOAD), url.searchParams.get('name') ?? ''));
     }
     if (resource === 'books' && id) {
       const book = await store.get(id);

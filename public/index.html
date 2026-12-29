@@ -27,9 +27,9 @@
     <button id="logout" class="quiet">Đăng xuất</button>
   </header>
   <div id="drop">
-    <p class="drop-hint">Kéo thả file EPUB vào đây</p>
-    <button id="pick" class="primary">Chọn file EPUB</button>
-    <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+    <p class="drop-hint">Kéo thả file EPUB hoặc PDF vào đây</p>
+    <button id="pick" class="primary">Chọn file EPUB / PDF</button>
+    <input id="file" type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
   </div>
   <p id="status" role="status"></p>
   <ul id="books"></ul>
@@ -61,6 +61,7 @@
       <!-- No book script can run: the server sends script-src 'none' for book content.
            allow-scripts is needed because WebKit otherwise ignores our own event listeners in the frame. -->
       <iframe id="frame" sandbox="allow-same-origin allow-scripts" title="Nội dung sách"></iframe>
+      <div id="pdf" hidden></div>
       <p id="reader-error" class="error" role="alert"></p>
     </div>
   </div>

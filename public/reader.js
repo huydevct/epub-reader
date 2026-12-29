@@ -1,10 +1,12 @@
 import { api, $ } from './util.js';
-import { bookCss, onSettingsChange } from './settings.js';
+import { bookCss, onSettingsChange, settings } from './settings.js';
+import { openPdf } from './pdf.js';
 
 const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,pre,tr,img,svg,figcaption,blockquote,dt,dd,div';
 const SAVE_DELAY = 800;
 const frame = $('frame');
 const reader = $('reader');
+const sheets = $('pdf');
 
 let state = null;   // the open book; null when the library is showing
 let saveTimer = 0;
@@ -26,16 +28,37 @@ export async function openBook(id) {
   state = { book, chapter: -1, doc: null, blocks: [], position: null, seenAt: book.progress?.updatedAt ?? 0, dirty: false };
   document.title = book.title;
   $('reader-title').textContent = book.title;
+  const isPdf = book.format === 'pdf';
+  $('toc-toggle').hidden = $('toc').hidden = isPdf;
+  if (isPdf) return openPdfBook(book, mine);
   await Promise.all([
     buildToc(),
     goTo(book.progress?.chapter ?? 0, { position: book.progress }),
   ]);
 }
 
+async function openPdfBook(book, mine) {
+  sheets.hidden = false;
+  let pdf;
+  try {
+    pdf = await openPdf(fileUrl(book.id, 'book.pdf'), sheets, () => settings.size);
+  } catch (e) {
+    if (mine !== loadId) return;
+    $('reader-error').textContent = e.name === 'PasswordException'
+      ? 'File PDF có mật khẩu nên không mở được.' : 'Không mở được file PDF này.';
+    return;
+  }
+  if (mine !== loadId) return pdf.destroy();
+  state.pdf = pdf;
+  await goTo(book.progress?.chapter ?? 0, { position: book.progress });
+}
+
 export async function closeBook() {
   if (!state) return;
   const saving = save();
   loadId++;
+  state.pdf?.destroy();
+  sheets.hidden = true;
   state = null;
   reader.classList.remove('toc-open');
   $('settings').hidden = true;
@@ -48,6 +71,15 @@ async function goTo(chapter, { position = null, hash = '' } = {}) {
   const mine = ++loadId;
   const stale = () => mine !== loadId || state !== current;
   $('reader-error').textContent = '';
+
+  if (current.pdf) {
+    current.pdf.show(chapter, position?.offset);
+    current.chapter = chapter;
+    frame.classList.remove('loading');
+    updateChapterUi();
+    onScroll();
+    return;
+  }
 
   if (chapter !== current.chapter || !current.doc) {
     frame.classList.add('loading');
@@ -208,10 +240,15 @@ function onScroll() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    if (!state?.doc || relayout) return;
-    const next = measure();
+    if (!(state?.doc || state?.pdf) || relayout) return;
+    const next = state.pdf ? state.pdf.measure() : measure();
     const old = state.position;
     $('percent').textContent = `${Math.round(next.percent)}%`;
+    if (state.pdf) {
+      state.chapter = next.chapter;
+      updateChapterUi();
+      $('percent').textContent = `${next.chapter + 1} / ${state.pdf.count} · ${Math.round(next.percent)}%`;
+    }
     if (old && old.chapter === next.chapter && old.block === next.block && Math.abs(old.offset - next.offset) < 0.001) return;
     state.position = next;
     state.dirty = true;
@@ -241,7 +278,7 @@ async function save() {
 /** When this device wakes up, continue from where another device got to. */
 async function syncFromServer() {
   const s = state;
-  if (!s?.doc || s.dirty) return;
+  if (!(s?.doc || s?.pdf) || s.dirty) return;
   try {
     const { progress } = await api(`/api/books/${s.book.id}`);
     if (state !== s || s.dirty || !progress || progress.updatedAt <= s.seenAt) return;
@@ -253,17 +290,22 @@ async function syncFromServer() {
 /** Re-applies layout changes while keeping the same sentence at the top. */
 let relayout = false;
 function keepPlace(change) {
-  if (!state?.doc) return;
+  if (!(state?.doc || state?.pdf)) return;
   const position = state.position;
   relayout = true;
   change?.();
-  if (position) restore(position);
+  if (state.pdf) {
+    state.pdf.layout();
+    if (position) state.pdf.show(position.chapter, position.offset);
+  } else if (position) restore(position);
   requestAnimationFrame(() => requestAnimationFrame(() => { relayout = false; }));
 }
 
+const chapterCount = () => (state.book.format === 'pdf' ? state.pdf?.count ?? 0 : state.book.spine.length);
+
 function step(by) {
   const next = state.chapter + by;
-  if (next >= 0 && next < state.book.spine.length) goTo(next);
+  if (next >= 0 && next < chapterCount()) goTo(next);
 }
 
 function onKey(e) {
@@ -280,9 +322,9 @@ function closePanels() {
 }
 
 function updateChapterUi() {
-  const { chapter, book } = state;
+  const { chapter } = state;
   $('prev').disabled = chapter <= 0;
-  $('next').disabled = chapter >= book.spine.length - 1;
+  $('next').disabled = chapter >= chapterCount() - 1;
   markToc();
 }
 
@@ -373,7 +415,11 @@ $('settings-toggle').onclick = () => {
   $('settings').hidden = !$('settings').hidden;
   $('settings-toggle').setAttribute('aria-expanded', String(!$('settings').hidden));
 };
-onSettingsChange(() => keepPlace(() => { state.doc.getElementById('reader-style').textContent = bookCss(); }));
+onSettingsChange(() => keepPlace(() => {
+  if (state.doc) state.doc.getElementById('reader-style').textContent = bookCss();
+}));
+sheets.addEventListener('scroll', onScroll, { passive: true });
+sheets.addEventListener('click', closePanels);
 new ResizeObserver(() => keepPlace()).observe(frame);
 addEventListener('keydown', onKey);
 addEventListener('pagehide', save);

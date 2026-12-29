@@ -109,8 +109,8 @@ async function upload(files) {
     for (const file of files) {
       setStatus(`Đang thêm ${file.name}…`);
       try {
-        if (!/\.epub$/i.test(file.name)) throw new Error('không phải file EPUB.');
-        last = await api('/api/books', { method: 'POST', headers: { 'Content-Type': 'application/epub+zip' }, body: file });
+        if (!/\.(epub|pdf)$/i.test(file.name)) throw new Error('không phải file EPUB hay PDF.');
+        last = await api(`/api/books?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file });
       } catch (e) {
         if (e.status === 401) return showLogin();
         errors.push(`${file.name}: ${e.message}`);

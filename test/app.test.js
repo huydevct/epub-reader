@@ -60,6 +60,25 @@ test('keeps the reading position, also when the same file is added again', async
   assert.ok(updatedAt > 0);
 });
 
+test('adds a PDF, keeps its page, and serves the viewer', async (t) => {
+  const { call } = await start(t);
+  const res = await call(`/api/books?name=${encodeURIComponent('Sổ tay.pdf')}`, { method: 'POST', body: '%PDF-1.7 test' });
+  assert.equal(res.status, 201);
+  const book = await res.json();
+  assert.equal(book.format, 'pdf');
+  assert.equal(book.title, 'Sổ tay');
+  const file = await call(`/content/${book.id}/book.pdf`);
+  assert.equal(file.headers.get('content-type'), 'application/pdf');
+  const p = { chapter: 120, block: 0, offset: 0.2, percent: 50 };
+  assert.equal((await call(`/api/books/${book.id}/progress`, { method: 'PUT', body: JSON.stringify(p) })).status, 200);
+  for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
+    const script = await call(`/vendor/pdfjs/legacy/build/${name}`);
+    assert.equal(script.status, 200, name);
+    assert.match(script.headers.get('content-type'), /javascript/);
+  }
+  assert.equal((await call('/vendor/pdfjs/..%2Ffflate%2Fpackage.json')).status, 404);
+});
+
 test('rejects an invalid reading position', async (t) => {
   const { call } = await start(t);
   const { id } = await (await call('/api/books', { method: 'POST', body: epub() })).json();

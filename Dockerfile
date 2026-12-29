@@ -2,7 +2,7 @@ FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev --omit=optional && npm cache clean --force
 COPY server ./server
 COPY public ./public
 # A new named volume takes its owner from this folder, so the app can write without root.
